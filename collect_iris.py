@@ -46,30 +46,33 @@ while True:
     mp_image = mp.Image(mp.ImageFormat.SRGB, rgb)
     result = detector.detect_for_video(mp_image, frame_id)
 
-    if result.face_landmarks and time.time() - last_save > 1:
+    if result.face_landmarks:
         landmarks = result.face_landmarks[0]
 
-        for eye, name in [(LEFT_IRIS, "left"), (RIGHT_IRIS, "right")]:
+        for eye, color in [(LEFT_IRIS, (0, 255, 0)), (RIGHT_IRIS, (255, 0, 0))]:
             xs = [int(landmarks[i].x * w) for i in eye]
             ys = [int(landmarks[i].y * h) for i in eye]
 
+            # Iris markazi
+            cx = int(sum(xs) / len(xs))
+            cy = int(sum(ys) / len(ys))
+
+            # Radius
+            radius = int(max(
+                [((xs[i]-cx)**2 + (ys[i]-cy)**2)**0.5 for i in range(len(xs))]
+            ))
+
+            # 🔵 Doira chizish
+            cv2.circle(frame, (cx, cy), radius, color, 2)
+
+            # 🟩 Bounding box
             x1, x2 = max(0, min(xs)-10), min(w, max(xs)+10)
             y1, y2 = max(0, min(ys)-10), min(h, max(ys)+10)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
 
-            iris = frame[y1:y2, x1:x2]
-            if iris.size == 0:
-                continue
-
-            iris = cv2.cvtColor(iris, cv2.COLOR_BGR2GRAY)
-            iris = cv2.resize(iris, (64, 64))
-
-            counter += 1
-            filename = f"{SAVE_DIR}/{name}_{counter:03d}.png"
-            cv2.imwrite(filename, iris)
-            print("[SAVED]", filename)
-
-        last_save = time.time()
-
+    color = (0, 0, 255)
+    cv2.putText(frame, "Dataset yig'ilmoqda...", (30, 50),
+                cv2.FONT_HERSHEY_SIMPLEX, 1, color, 2)
     cv2.imshow("Collect Iris (2 eyes)", frame)
     if cv2.waitKey(1) & 0xFF == 27:
         break
