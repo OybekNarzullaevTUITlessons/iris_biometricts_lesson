@@ -9,6 +9,7 @@ from mediapipe.tasks.python import vision
 # ===== CLI =====
 parser = argparse.ArgumentParser()
 parser.add_argument("--user", required=True)
+parser.add_argument("--max", type=int, default=50)
 args = parser.parse_args()
 
 SAVE_DIR = f"dataset/{args.user}"
@@ -27,9 +28,13 @@ LEFT_IRIS = [474, 475, 476, 477]
 RIGHT_IRIS = [469, 470, 471, 472]
 
 cap = cv2.VideoCapture(0)
+
 frame_id = 0
-counter = 0
-last_save = time.time()
+left_counter = 0
+right_counter = 0
+
+left_last_save = time.time()
+right_last_save = time.time()
 
 print(f"[INFO] Dataset yig‘ilmoqda: {args.user}")
 
@@ -49,32 +54,57 @@ while True:
     if result.face_landmarks:
         landmarks = result.face_landmarks[0]
 
-        for eye, color in [(LEFT_IRIS, (0, 255, 0)), (RIGHT_IRIS, (255, 0, 0))]:
+        for eye, eye_name, color in [
+            (LEFT_IRIS, "left", (0, 255, 0)),
+            (RIGHT_IRIS, "right", (255, 0, 0))
+        ]:
+
             xs = [int(landmarks[i].x * w) for i in eye]
             ys = [int(landmarks[i].y * h) for i in eye]
 
-            # Iris markazi
-            cx = int(sum(xs) / len(xs))
-            cy = int(sum(ys) / len(ys))
+            pad = 15
+            x1 = max(0, min(xs) - pad)
+            x2 = min(w, max(xs) + pad)
+            y1 = max(0, min(ys) - pad)
+            y2 = min(h, max(ys) + pad)
 
-            # Radius
-            radius = int(max(
-                [((xs[i]-cx)**2 + (ys[i]-cy)**2)**0.5 for i in range(len(xs))]
-            ))
-
-            # 🔵 Doira chizish
-            cv2.circle(frame, (cx, cy), radius, color, 2)
-
-            # 🟩 Bounding box
-            x1, x2 = max(0, min(xs)-10), min(w, max(xs)+10)
-            y1, y2 = max(0, min(ys)-10), min(h, max(ys)+10)
             cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
 
-    color = (0, 0, 255)
-    cv2.putText(frame, "Dataset yig'ilmoqda...", (30, 50),
-                cv2.FONT_HERSHEY_SIMPLEX, 1, color, 2)
-    cv2.imshow("Collect Iris (2 eyes)", frame)
+            iris_crop = frame[y1:y2, x1:x2]
+
+            # ===== LEFT =====
+            if eye_name == "left":
+                if time.time() - left_last_save > 1 and left_counter < args.max:
+                    filename = f"{SAVE_DIR}/left_{left_counter}.png"
+                    cv2.imwrite(filename, iris_crop)
+                    print(f"[SAVED] {filename}")
+                    left_counter += 1
+                    left_last_save = time.time()
+
+            # ===== RIGHT =====
+            if eye_name == "right":
+                if time.time() - right_last_save > 1 and right_counter < args.max:
+                    filename = f"{SAVE_DIR}/right_{right_counter}.png"
+                    cv2.imwrite(filename, iris_crop)
+                    print(f"[SAVED] {filename}")
+                    right_counter += 1
+                    right_last_save = time.time()
+
+    cv2.putText(frame,
+                f"L:{left_counter}/{args.max}  R:{right_counter}/{args.max}",
+                (30, 50),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (0, 0, 255),
+                2)
+
+    cv2.imshow("Collect Iris Dataset", frame)
+
     if cv2.waitKey(1) & 0xFF == 27:
+        break
+
+    if left_counter >= args.max and right_counter >= args.max:
+        print("[INFO] Dataset yig‘ish tugadi.")
         break
 
 cap.release()
