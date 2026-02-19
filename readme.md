@@ -27,17 +27,17 @@ pip install -r requirements.txt
 #### 4. Datasetni yig'ish
 
 ```shell
-python collect_iris.py
+python collect_iris.py --user <ismingiz>
 ```
 
 #### 5. Xususiyatlar vektorini shakllantirish
 
 ```shell
-python extract_features.py
+python extract_features.py --user <ismingiz>
 ```
 
 #### 6. Ishga tushirish
 
 ```shell
-python verify_iris.py
+python verify_iris.py --user <ismingiz>
 ```
